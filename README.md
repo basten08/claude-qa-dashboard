@@ -9,17 +9,37 @@ AI-powered QA Automation Dashboard menggunakan AI Agent.
 ```
 claude-qa-dashboard/
 ├── src/
-│   ├── App.jsx          ← Komponen utama dashboard
-│   └── main.jsx         ← Entry point React
+│   ├── App.jsx                  ← Shell dashboard + fitur-fitur generator
+│   ├── main.jsx                 ← Entry point React
+│   ├── theme.js                 ← Palet warna (C)
+│   ├── constants.js             ← Menu, prompt fitur, konfigurasi aktivitas
+│   ├── utils.js                 ← Helper (activity log, parseJsonResponse, dst)
+│   ├── components/              ← Komponen kecil yang dipakai ulang (MiniBarChart)
+│   └── features/                ← Fitur mandiri (state + UI sendiri)
+│       ├── DummyDataGenerator.jsx
+│       └── JiraMonitor.jsx
 ├── backend/
-│   ├── server.js        ← Backend proxy Node.js
-│   ├── package.json     ← Dependencies backend
-│   └── .env.example     ← Template environment variable
+│   ├── server.js                ← Entry point (listen)
+│   ├── app.js                   ← Konfigurasi Express + mount router + error handler
+│   ├── lib/                     ← asyncRouter, common, db, dummyGenerator
+│   ├── routes/                  ← claude, jira, upload, testRunner, reportGen, perf, dummyData, sqlGen
+│   ├── test/                    ← Tes otomatis (node:test)
+│   ├── package.json             ← Dependencies backend
+│   └── .env.example             ← Template environment variable
 ├── index.html
-├── package.json         ← Dependencies frontend
-├── vite.config.js       ← Konfigurasi Vite + proxy
+├── package.json                 ← Dependencies frontend
+├── vite.config.js               ← Konfigurasi Vite + proxy
 └── README.md
 ```
+
+### Menjalankan tes backend
+
+```bash
+cd backend
+npm test
+```
+
+Tes tidak menyentuh DB, SSH, Jira, maupun API Anthropic (kredensial dikosongkan saat tes berjalan).
 
 ---
 
