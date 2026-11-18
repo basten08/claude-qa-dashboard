@@ -11,6 +11,3 @@ backend/.env.*
 
 .claude/settings.local.json
 *.log
-
-# SAmpleenvexample berisi kunci API asli - JANGAN di-commit (ganti isinya dengan placeholder, ubah nama jadi .env.example)
-backend/SAmpleenvexample

@@ -32,14 +32,20 @@ claude-qa-dashboard/
 └── README.md
 ```
 
-### Menjalankan tes backend
+### Tes & lint
 
 ```bash
-cd backend
+# Backend (node:test) — jalankan dari folder backend
+cd backend && npm test
+
+# Frontend (Vitest + Testing Library) — jalankan dari root
 npm test
+
+# Lint frontend + backend (ESLint) — dari root
+npm run lint
 ```
 
-Tes tidak menyentuh DB, SSH, Jira, maupun API Anthropic (kredensial dikosongkan saat tes berjalan).
+Tes backend tidak menyentuh DB, SSH, Jira, maupun API Anthropic (kredensial dikosongkan saat tes berjalan). Tes frontend memakai `fetch` palsu.
 
 ---
 

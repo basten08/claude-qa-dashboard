@@ -108,7 +108,7 @@ test("asyncRouter: error di handler async jadi respons 500, proses tidak mati", 
   router.get("/boom", async () => { throw new Error("meledak"); });
   router.post("/boom-sync", () => { throw new Error("sync"); });
   mini.use(router);
-  mini.use((err, req, res, next) => res.status(500).json({ error: err.message })); // eslint-disable-line no-unused-vars
+  mini.use((err, req, res, next) => res.status(500).json({ error: err.message }));
   const s = mini.listen(0, "127.0.0.1");
   await new Promise((r) => s.once("listening", r));
   try {

@@ -1,3 +1,5 @@
+import { ACTIVITY_STORAGE_KEY } from "./constants";
+
 export function loadActivityLog() {
   try {
     return JSON.parse(localStorage.getItem(ACTIVITY_STORAGE_KEY) || "[]");
