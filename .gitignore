@@ -1,0 +1,16 @@
+node_modules/
+dist/
+
+# Secrets — jangan pernah di-commit
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+.claude/settings.local.json
+*.log
+
+# SAmpleenvexample berisi kunci API asli - JANGAN di-commit (ganti isinya dengan placeholder, ubah nama jadi .env.example)
+backend/SAmpleenvexample
