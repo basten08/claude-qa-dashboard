@@ -130,3 +130,12 @@ test("generateDummyRows: jumlah baris benar & kolom identity tidak ikut", () => 
   assert.equal(rows.length, 7);
   for (const r of rows) { assert.ok(!("ID" in r)); assert.ok("AMOUNT" in r && "STATUS" in r); }
 });
+
+test("explainDbError: petunjuk per jenis error koneksi", () => {
+  const { explainDbError } = require("../lib/db");
+  const e = (code, message) => Object.assign(new Error(message), { code });
+  assert.match(explainDbError(e("ETIMEDOUT", "connect ETIMEDOUT"), { host: "10.1.1.1", port: 3306 }), /10\.1\.1\.1:3306 tidak terjangkau.*VPN/);
+  assert.match(explainDbError(e("ECONNREFUSED", "connect ECONNREFUSED"), { port: 3306 }), /menolak koneksi/);
+  assert.match(explainDbError(e("ER_ACCESS_DENIED_ERROR", "Access denied")), /user\/password salah/);
+  assert.equal(explainDbError(e("X", "lain")), "lain");
+});

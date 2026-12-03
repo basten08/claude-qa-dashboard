@@ -1,5 +1,5 @@
 const { createRouter } = require("../lib/asyncRouter");
-const { isValidIdentifier, mysqlConnect, oracleConnect } = require("../lib/db");
+const { isValidIdentifier, mysqlConnect, oracleConnect, explainDbError } = require("../lib/db");
 const { analyzeSchema, buildAnalysisText } = require("../lib/dbAnalyzer");
 
 const router = createRouter();
@@ -188,7 +188,7 @@ router.post("/api/db-analyst/analyze", async (req, res) => {
       try { raw = await readOracleMeta(conn, owner, makeMatcher(filter)); } finally { await conn.close(); }
     }
   } catch (err) {
-    return res.status(500).json({ error: "Gagal membaca metadata database: " + err.message });
+    return res.status(500).json({ error: "Gagal membaca metadata database: " + explainDbError(err, { host, port: port || (engine === "mysql" ? 3306 : 1521) }) });
   }
 
   if (raw.tooMany) return res.status(413).json({ error: `Tabel terlalu banyak (${raw.tooMany}). Isi filter tabel (maks ${DB_ANALYST_MAX_TABLES}), contoh: ATMC_*, TRX_*.` });
