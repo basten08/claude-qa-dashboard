@@ -18,6 +18,7 @@ app.use(require("./routes/reportGen").router);
 app.use(require("./routes/perf").router);
 app.use(require("./routes/dummyData").router);
 app.use(require("./routes/sqlGen").router);
+app.use(require("./routes/dbAnalyst").router);
 
 // Error handler terakhir: tangkap error dari handler async (lihat lib/asyncRouter.js) supaya proses tidak mati.
 app.use((err, req, res, next) => {

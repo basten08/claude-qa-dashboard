@@ -7,6 +7,7 @@ export const SIDEBAR_MENU = [
   { id: "jirarecap", label: "Monitoring Tiket Jira",  icon: "📡" },
   // { id: "claimonline", label: "Claim Online ECP",   icon: "💳" }, // nonaktif sementara — belum dibutuhkan
   { id: "sql",       label: "SQL Query Generator",  icon: "🗄️" },
+  { id: "dbanalyst", label: "DB Analyst",             icon: "🔬" },
   // { id: "testdata",  label: "Test Data Generator",  icon: "🎲" }, // nonaktif sementara — belum dibutuhkan
   { id: "perftest",  label: "Performance Test",       icon: "⚡" },
   { id: "dummydata", label: "Dummy Data Generator",   icon: "🧬" },
@@ -19,6 +20,7 @@ export const QUICK_ACTIONS = [
   { id: "jirarecap", label: "Monitoring Tiket Jira",   icon: "📡", color: "#0277BD", bg: "#0277BD15" },
   // { id: "claimonline", label: "Claim Online ECP",    icon: "💳", color: "#2E7D32", bg: "#2E7D3215" }, // nonaktif sementara — belum dibutuhkan
   { id: "sql",       label: "Generate SQL Query",    icon: "🗄️", color: "#EF6C00", bg: "#EF6C0015" },
+  { id: "dbanalyst", label: "Analisa Database",      icon: "🔬", color: "#3949AB", bg: "#3949AB15" },
   // { id: "testdata",  label: "Generate Test Data",    icon: "🎲", color: "#00838F", bg: "#00838F15" }, // nonaktif sementara — belum dibutuhkan
   { id: "reportgen", label: "Report Generator ATMC",   icon: "🗂️", color: "#6A1B9A", bg: "#6A1B9A15" },
   { id: "perftest",  label: "Performance Test",        icon: "⚡", color: "#F9A825", bg: "#F9A82515" },
@@ -120,6 +122,7 @@ export const ACTIVITY_META = {
   rca:         { action: "RCA Completed",         icon: "🔍", color: "#D32F2F" },
   claimonline: { action: "Claim Online Diajukan", icon: "💳", color: "#2E7D32" },
   sql:         { action: "SQL Query Generated",   icon: "🗄️", color: "#EF6C00" },
+  dbanalyst:   { action: "Database Dianalisa",    icon: "🔬", color: "#3949AB" },
   testdata:    { action: "Test Data Generated",   icon: "🎲", color: "#00838F" },
   reportgen:   { action: "Report Generated",      icon: "🗂️", color: "#6A1B9A" },
   perftest:    { action: "Performance Test Dijalankan", icon: "⚡", color: "#F9A825" },
@@ -133,6 +136,7 @@ export const STAT_DEFS = [
   { type: "rca",         label: "RCA Analyzed",         icon: "🔍", color: "#D32F2F" },
   // { type: "claimonline", label: "Claim Online Diajukan", icon: "💳", color: "#2E7D32" }, // nonaktif sementara — belum dibutuhkan
   { type: "sql",         label: "SQL Queries Generated", icon: "🗄️", color: "#EF6C00" },
+  { type: "dbanalyst",   label: "Database Dianalisa",   icon: "🔬", color: "#3949AB" },
   // { type: "testdata",    label: "Test Data Generated",  icon: "🎲", color: "#00838F" }, // nonaktif sementara — belum dibutuhkan
   { type: "perftest",    label: "Performance Test",     icon: "⚡", color: "#F9A825" },
   { type: "dummydata",   label: "Dummy Data Diinsert",  icon: "🧬", color: "#00897B" },

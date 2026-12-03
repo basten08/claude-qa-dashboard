@@ -4,6 +4,7 @@ import { SIDEBAR_MENU, QUICK_ACTIONS, REPORT_TYPES, CLAIM_TYPES, FEATURE_PROMPTS
 import { loadActivityLog, persistActivityLog, isToday, formatRelativeTime, buildGeneratorDetail, parseJsonResponse } from "./utils";
 import DummyDataGenerator from "./features/DummyDataGenerator";
 import JiraMonitor from "./features/JiraMonitor";
+import DbAnalyst from "./features/DbAnalyst";
 
 export default function App() {
   const [activeMenu, setActiveMenu]   = useState("dashboard");
@@ -207,6 +208,7 @@ export default function App() {
   const isPerfTest = activeMenu === "perftest";
   const isDummyData = activeMenu === "dummydata";
   const isJiraRecap = activeMenu === "jirarecap";
+  const isDbAnalyst = activeMenu === "dbanalyst";
 
   const dashboardStats = STAT_DEFS.map((def) => {
     const entries = activityLog.filter((e) => e.type === def.type);
@@ -663,10 +665,10 @@ export default function App() {
         <div style={{ background: C.bgCard, borderBottom: "1px solid " + C.border, padding: "14px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
           <div>
             <div style={{ fontSize: 17, fontWeight: 700, color: C.textDark }}>
-              {activeMenu === "dashboard" ? "Dashboard" : isApiRunner ? "API Test Runner" : isReportGen ? "Report Generator" : isClaimOnline ? "Claim Online ECP" : isPerfTest ? "Performance Test" : isDummyData ? "Dummy Data Generator" : isJiraRecap ? "Monitoring Tiket Jira" : currentFeature?.title}
+              {activeMenu === "dashboard" ? "Dashboard" : isApiRunner ? "API Test Runner" : isReportGen ? "Report Generator" : isClaimOnline ? "Claim Online ECP" : isPerfTest ? "Performance Test" : isDummyData ? "Dummy Data Generator" : isJiraRecap ? "Monitoring Tiket Jira" : isDbAnalyst ? "DB Analyst" : currentFeature?.title}
             </div>
             <div style={{ fontSize: 11, color: C.textMuted }}>
-              {activeMenu === "dashboard" ? "Generative AI Overview" : isApiRunner ? "Eksekusi test case langsung ke API endpoint" : isReportGen ? "Automation generate report via DB check + SSH execute" : isClaimOnline ? "Ajukan Claim Online — cek data transaksi ke database" : isPerfTest ? "Uji performance API atau aplikasi Report ATMC" : isDummyData ? "Generate & insert dummy data ke database mana saja (MySQL/Oracle)" : isJiraRecap ? "Monitoring progress tiket Jira per Kanban board, near real-time" : "Powered by AI Agent"}
+              {activeMenu === "dashboard" ? "Generative AI Overview" : isApiRunner ? "Eksekusi test case langsung ke API endpoint" : isReportGen ? "Automation generate report via DB check + SSH execute" : isClaimOnline ? "Ajukan Claim Online — cek data transaksi ke database" : isPerfTest ? "Uji performance API atau aplikasi Report ATMC" : isDummyData ? "Generate & insert dummy data ke database mana saja (MySQL/Oracle)" : isJiraRecap ? "Monitoring progress tiket Jira per Kanban board, near real-time" : isDbAnalyst ? "System/Database Analyst — struktur, topologi, alur data & sumber nilai kolom" : "Powered by AI Agent"}
             </div>
           </div>
           {(() => {
@@ -1526,8 +1528,11 @@ export default function App() {
           {/* ══════════════════════════════════════════════════ */}
           {isJiraRecap && <JiraMonitor />}
 
+          {/* ── DB ANALYST (struktur, topologi, alur data, lineage kolom) ── */}
+          {isDbAnalyst && <DbAnalyst logActivity={logActivity} renderMarkdown={renderOutput} />}
+
           {/* ── FEATURE VIEW (Generator biasa) ── */}
-          {activeMenu !== "dashboard" && !isApiRunner && !isReportGen && !isClaimOnline && !isPerfTest && !isDummyData && !isJiraRecap && currentFeature && (
+          {activeMenu !== "dashboard" && !isApiRunner && !isReportGen && !isClaimOnline && !isPerfTest && !isDummyData && !isJiraRecap && !isDbAnalyst && currentFeature && (
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, height: "calc(100vh - 140px)" }}>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 10, minHeight: 0 }}>

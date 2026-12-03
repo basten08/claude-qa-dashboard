@@ -40,6 +40,7 @@ test("semua route terpasang (bukan 404) dan menolak body kosong dengan benar", a
     "/api/perf/api": 400, "/api/perf/report-gen": 400,
     "/api/dummy-data/test-connection": 400, "/api/dummy-data/list-tables": 400, "/api/dummy-data/preview": 400, "/api/dummy-data/insert": 400,
     "/api/sql-gen/schema": 400,
+    "/api/db-analyst/analyze": 400,
   };
   for (const [path, status] of Object.entries(expected)) {
     const r = await post(path, {});

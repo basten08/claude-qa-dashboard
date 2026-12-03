@@ -21,8 +21,8 @@ claude-qa-dashboard/
 ├── backend/
 │   ├── server.js                ← Entry point (listen)
 │   ├── app.js                   ← Konfigurasi Express + mount router + error handler
-│   ├── lib/                     ← asyncRouter, common, db, dummyGenerator
-│   ├── routes/                  ← claude, jira, upload, testRunner, reportGen, perf, dummyData, sqlGen
+│   ├── lib/                     ← asyncRouter, common, db, dummyGenerator, dbAnalyzer
+│   ├── routes/                  ← claude, jira, upload, testRunner, reportGen, perf, dummyData, sqlGen, dbAnalyst
 │   ├── test/                    ← Tes otomatis (node:test)
 │   ├── package.json             ← Dependencies backend
 │   └── .env.example             ← Template environment variable
@@ -130,6 +130,7 @@ Dashboard siap digunakan! ✅
 | RCA Analyzer | Analisis failure log dan buat laporan RCA |
 | BDD Generator | Generate Gherkin scenarios |
 | SQL Query Generator | Generate query untuk database validation |
+| DB Analyst | Analisa database (MySQL/Oracle) sebagai System/Database Analyst: struktur & arsitektur, topologi relasi, alur data (trigger/procedure/job), sumber nilai tiap kolom (lineage), temuan desain, narasi AI, export laporan .md/.json. Hanya membaca metadata, kredensial tidak disimpan |
 | Test Data Generator | Generate data uji valid/invalid |
 
 ---
