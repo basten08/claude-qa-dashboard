@@ -50,6 +50,45 @@ Write the analysis in Indonesian using markdown headings (# and ##), bullet list
 # Rekomendasi — concrete, prioritized actions; plus QA test focus areas for data validation.
 Rules: base every statement on the metadata; when inferring, say "kemungkinan". Never invent tables or columns.`;
 
+const QA_SYSTEM_PROMPT = `You are a senior System Analyst and Database Analyst answering a specific question from a QA tester about a database.
+You receive the database metadata (tables with role/level, columns, relations, triggers/procedures/views/jobs with what they read and write, column lineage, findings) and sometimes the full definition of objects mentioned in the question. No row data is included.
+Rules:
+- Answer in Indonesian, focused on the question; use markdown headings, bullets and tables only when helpful.
+- Base every statement on the metadata. If the metadata cannot answer it (e.g. logic lives in the application), say so clearly and suggest how to verify (which table/column to check, which query to run).
+- When useful, include SQL in fenced sql code blocks that is valid for the given engine; read-only SELECT unless the tester explicitly asks otherwise.
+- Never invent tables or columns.`;
+
+// Pertanyaan siap pakai untuk tester (diisi ke field pertanyaan saat diklik).
+export const QA_EXAMPLES = [
+  "Dari mana nilai kolom <TABEL>.<KOLOM> berasal dan kapan terisi?",
+  "Jika data di tabel <TABEL> berubah, tabel/proses apa saja yang terdampak?",
+  "Bagaimana urutan insert data uji yang benar agar tidak melanggar relasi untuk tabel <TABEL>?",
+  "Buatkan query validasi untuk memastikan data <TABEL> konsisten dengan tabel referensinya.",
+  "Tabel mana yang menyimpan status transaksi dan bagaimana alur perubahan statusnya?",
+];
+
+// Konteks untuk pertanyaan spesifik: metadata ringkas + definisi lengkap trigger/view yang disebut di pertanyaan.
+export function buildQuestionContext(result, question) {
+  const q = question.toUpperCase();
+  const mentioned = (name) => {
+    const n = String(name || "").toUpperCase();
+    if (!n) return false;
+    let i = q.indexOf(n);
+    while (i >= 0) {
+      const before = q[i - 1], after = q[i + n.length];
+      if (!/[A-Z0-9_$#]/.test(before || " ") && !/[A-Z0-9_$#]/.test(after || " ")) return true;
+      i = q.indexOf(n, i + 1);
+    }
+    return false;
+  };
+  const extra = [];
+  for (const t of result.meta.triggers || []) if (t.body && (mentioned(t.name) || mentioned(t.table))) extra.push(`-- trigger ${t.name} (${t.timing} ${t.event} ON ${t.table})\n${t.body}`);
+  for (const v of result.meta.views || []) if (v.definition && mentioned(v.name)) extra.push(`-- view ${v.name}\n${v.definition}`);
+  let ctx = `Engine: ${result.engine}\n\n${result.analysisText}`;
+  if (extra.length) ctx += `\n\n## Definisi objek yang disebut di pertanyaan\n${extra.join("\n\n").slice(0, 30000)}`;
+  return ctx;
+}
+
 const card = { background: C.bgCard, border: "1px solid " + C.border, borderRadius: 12, padding: 18, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" };
 const sectionTitle = { fontSize: 12, fontWeight: 700, color: C.textMuted, marginBottom: 14, textTransform: "uppercase", letterSpacing: "0.06em" };
 const label = { fontSize: 12, fontWeight: 600, color: C.textMid, marginBottom: 6 };
@@ -69,6 +108,7 @@ const TABS = [
   { id: "lineage",  label: "Sumber Nilai",  icon: "🧭" },
   { id: "findings", label: "Temuan",        icon: "⚠️" },
   { id: "ai",       label: "Analisa AI",    icon: "🤖" },
+  { id: "ask",      label: "Tanya Spesifik", icon: "❓" },
 ];
 
 // Kumpulan tabel hulu (upstream) / hilir (downstream) dari satu tabel, lewat relasi & proses.
@@ -89,7 +129,7 @@ export function traceTable(result, start, direction) {
   return steps;
 }
 
-export function buildMarkdownReport(result, aiText) {
+export function buildMarkdownReport(result, aiText, qaHistory = []) {
   const { analysis, meta } = result;
   const L = [`# Laporan Analisa Database — ${result.database} (${result.engine})`, `Dibuat: ${new Date(result.generatedAt).toLocaleString("id-ID")}`, ""];
   L.push("## Ringkasan", ...Object.entries(analysis.stats).filter(([k]) => k !== "roles").map(([k, v]) => `- ${k}: ${v}`), "");
@@ -104,6 +144,10 @@ export function buildMarkdownReport(result, aiText) {
   L.push("", "## Temuan", ...analysis.findings.map((f) => `- [${SEVERITY[f.severity]?.label || f.severity}] ${f.table ? f.table + ": " : ""}${f.message}`));
   if (meta.views.length) L.push("", "## Definisi View", ...meta.views.map((v) => `### ${v.name}\n\`\`\`sql\n${v.definition || "(tidak terbaca)"}\n\`\`\``));
   if (aiText) L.push("", "---", "", aiText);
+  if (qaHistory.length) {
+    L.push("", "---", "", "# Tanya Jawab Spesifik");
+    qaHistory.forEach((h, i) => L.push("", `## Q${i + 1}: ${h.q}`, "", h.a));
+  }
   return L.join("\n");
 }
 
@@ -215,6 +259,10 @@ export default function DbAnalyst({ logActivity = () => {}, renderMarkdown }) {
   const [aiText, setAiText] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
+  const [question, setQuestion] = useState("");
+  const [qaHistory, setQaHistory] = useState([]); // [{ q, a, at }]
+  const [qaLoading, setQaLoading] = useState(false);
+  const [qaError, setQaError] = useState("");
 
   const handleEngineChange = (e) => { setEngine(e); setPort(e === "mysql" ? "3306" : "1521"); };
 
@@ -223,7 +271,7 @@ export default function DbAnalyst({ logActivity = () => {}, renderMarkdown }) {
     if (!host.trim() || !user.trim()) { setError("Isi Host dan User terlebih dahulu."); return; }
     if (engine === "mysql" && !database.trim()) { setError("Isi nama Database."); return; }
     if (engine === "oracle" && !serviceName.trim()) { setError("Isi Service Name."); return; }
-    setAnalyzing(true); setResult(null); setAiText(""); setAiError(""); setFocus(""); setTraceTarget(""); setExpanded(null);
+    setAnalyzing(true); setResult(null); setAiText(""); setAiError(""); setQaHistory([]); setQaError(""); setFocus(""); setTraceTarget(""); setExpanded(null);
     try {
       const res = await fetch("/api/db-analyst/analyze", {
         method: "POST",
@@ -263,6 +311,36 @@ export default function DbAnalyst({ logActivity = () => {}, renderMarkdown }) {
       setAiError(err.message);
     } finally {
       setAiLoading(false);
+    }
+  };
+
+  const handleAsk = async () => {
+    const q = question.trim();
+    if (!result) return;
+    if (!q) { setQaError("Tulis pertanyaan terlebih dahulu."); return; }
+    setQaLoading(true); setQaError("");
+    try {
+      // Konteks metadata dikirim di pesan pertama; 3 tanya-jawab terakhir disertakan agar bisa bertanya lanjutan.
+      const recent = qaHistory.slice(-3);
+      const messages = [{ role: "user", content: `${buildQuestionContext(result, [q, ...recent.map((h) => h.q)].join(" "))}\n\n---\nPertanyaan: ${recent.length ? recent[0].q : q}` }];
+      recent.forEach((h, i) => {
+        messages.push({ role: "assistant", content: h.a });
+        messages.push({ role: "user", content: i + 1 < recent.length ? `Pertanyaan: ${recent[i + 1].q}` : `Pertanyaan: ${q}` });
+      });
+      const res = await fetch("/api/claude", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ system: QA_SYSTEM_PROMPT, messages, max_tokens: 4000 }),
+      });
+      const data = await parseJsonResponse(res);
+      if (!res.ok) throw new Error(data.error || "Error " + res.status);
+      const a = data.content?.map((c) => c.text || "").join("") || "Tidak ada response.";
+      setQaHistory((h) => [...h, { q, a, at: Date.now() }]);
+      setQuestion("");
+    } catch (err) {
+      setQaError(err.message);
+    } finally {
+      setQaLoading(false);
     }
   };
 
@@ -328,9 +406,9 @@ export default function DbAnalyst({ logActivity = () => {}, renderMarkdown }) {
               ))}
             </div>
             <div style={{ display: "flex", gap: 6 }}>
-              <button onClick={() => download(`DB_Analysis_${result.database}_${result.generatedAt.slice(0, 10)}.md`, buildMarkdownReport(result, aiText), "text/markdown")}
+              <button onClick={() => download(`DB_Analysis_${result.database}_${result.generatedAt.slice(0, 10)}.md`, buildMarkdownReport(result, aiText, qaHistory), "text/markdown")}
                 style={{ background: C.bgCard, border: "1px solid " + C.blueBorder, borderRadius: 6, padding: "6px 12px", fontSize: 12, color: C.blue, fontWeight: 600, cursor: "pointer" }}>⬇ Laporan .md</button>
-              <button onClick={() => download(`DB_Analysis_${result.database}_${result.generatedAt.slice(0, 10)}.json`, JSON.stringify({ ...result, aiAnalysis: aiText || undefined }, null, 2), "application/json")}
+              <button onClick={() => download(`DB_Analysis_${result.database}_${result.generatedAt.slice(0, 10)}.json`, JSON.stringify({ ...result, aiAnalysis: aiText || undefined, questions: qaHistory.length ? qaHistory : undefined }, null, 2), "application/json")}
                 style={{ background: C.bgCard, border: "1px solid " + C.border, borderRadius: 6, padding: "6px 12px", fontSize: 12, color: C.textMid, fontWeight: 600, cursor: "pointer" }}>⬇ JSON</button>
             </div>
           </div>
@@ -610,6 +688,51 @@ export default function DbAnalyst({ logActivity = () => {}, renderMarkdown }) {
                     ))}
                   </div>
                 )
+            )}
+
+            {/* ── TANYA SPESIFIK (pertanyaan bebas dari user/tester) ── */}
+            {tab === "ask" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div style={{ fontSize: 12, color: C.textMid, lineHeight: 1.6 }}>
+                  Ajukan pertanyaan spesifik tentang database ini — asal nilai kolom, dampak perubahan, urutan insert data uji, query validasi, dsb.
+                  AI menjawab berdasarkan metadata hasil analisa (bukan isi data). Definisi trigger/view yang namanya (atau nama tabelnya) disebut di pertanyaan ikut dikirim agar jawaban lebih tepat.
+                </div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {QA_EXAMPLES.map((ex) => (
+                    <button key={ex} onClick={() => setQuestion(ex)}
+                      style={{ background: C.bgInput, border: "1px solid " + C.border, borderRadius: 14, padding: "4px 10px", fontSize: 11, color: C.textMid, cursor: "pointer", textAlign: "left" }}>
+                      {ex}
+                    </button>
+                  ))}
+                </div>
+                {qaHistory.map((h, i) => (
+                  <div key={h.at + "-" + i} style={{ border: "1px solid " + C.border, borderRadius: 8, overflow: "hidden" }}>
+                    <div style={{ background: C.blueGlow, padding: "8px 12px", fontSize: 12, fontWeight: 700, color: C.textDark }}>❓ {h.q}</div>
+                    <div style={{ padding: "8px 12px", fontSize: 13, lineHeight: 1.7 }}>{renderMarkdown ? renderMarkdown(h.a) : <pre style={{ whiteSpace: "pre-wrap" }}>{h.a}</pre>}</div>
+                  </div>
+                ))}
+                {qaError && <div style={{ background: C.errorBg, borderRadius: 8, padding: "10px 14px", fontSize: 12, color: C.error }}>⚠️ {qaError}</div>}
+                <div>
+                  <div style={label}>Pertanyaan Spesifik{qaHistory.length > 0 && <span style={{ fontWeight: 400, color: C.textMuted }}> (lanjutan — 3 tanya-jawab terakhir ikut sebagai konteks)</span>}</div>
+                  <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={4} maxLength={4000}
+                    onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) handleAsk(); }}
+                    placeholder={"Contoh: Kolom CLAIM.latest_status_id diisi dari mana, dan apa yang harus dicek kalau nilainya NULL?"}
+                    style={{ ...inputStyle, resize: "vertical" }} />
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+                    <div style={{ fontSize: 11, color: C.textMuted }}>Ctrl+Enter untuk kirim{qaHistory.length > 0 && " · Tanya-jawab ikut diunduh di Laporan .md / JSON"}</div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      {qaHistory.length > 0 && (
+                        <button onClick={() => { setQaHistory([]); setQaError(""); }}
+                          style={{ background: "transparent", border: "1px solid " + C.border, borderRadius: 8, padding: "8px 14px", color: C.textMuted, fontSize: 12, cursor: "pointer" }}>Hapus Riwayat</button>
+                      )}
+                      <button onClick={handleAsk} disabled={qaLoading}
+                        style={{ background: qaLoading ? "#CBD5E1" : "linear-gradient(135deg, #1565C0, #1976D2)", border: "none", borderRadius: 8, padding: "8px 18px", color: qaLoading ? "#94A3B8" : "#fff", fontSize: 13, fontWeight: 700, cursor: qaLoading ? "not-allowed" : "pointer" }}>
+                        {qaLoading ? "AI sedang menjawab..." : "❓ Tanya AI"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
             )}
 
             {/* ── ANALISA AI ── */}

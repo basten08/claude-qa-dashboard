@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import DbAnalyst, { traceTable, buildMarkdownReport } from "./DbAnalyst";
+import DbAnalyst, { traceTable, buildMarkdownReport, buildQuestionContext } from "./DbAnalyst";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -51,6 +51,63 @@ describe("DbAnalyst helpers", () => {
     expect(md).toMatch(/Procedure\/Job/);
     expect(md).toMatch(/\[Tinggi\] trx_sum/);
     expect(md).toMatch(/# Analisa AI/);
+  });
+});
+
+describe("Tanya Spesifik", () => {
+  const withObjects = { ...RESULT, meta: { ...RESULT.meta,
+    triggers: [{ name: "trg_trx_bi", table: "trx", timing: "BEFORE", event: "INSERT", body: "SET NEW.fee = NEW.amount * 0.01" }],
+    views: [{ name: "v_sum", definition: "select * from trx_sum" }] } };
+
+  it("buildQuestionContext: definisi trigger/view hanya ikut jika disebut (kata utuh)", () => {
+    expect(buildQuestionContext(withObjects, "kolom fee di tabel trx dari mana?")).toMatch(/trigger trg_trx_bi[\s\S]*NEW\.amount \* 0\.01/);
+    expect(buildQuestionContext(withObjects, "apa isi trx_sum?")).not.toMatch(/trg_trx_bi/); // trx_sum bukan "trx"
+    expect(buildQuestionContext(withObjects, "jelaskan V_SUM")).toMatch(/view v_sum/);
+    expect(buildQuestionContext(withObjects, "halo")).toBe("Engine: mysql\n\nEngine: mysql");
+  });
+
+  it("buildMarkdownReport menyertakan riwayat tanya-jawab", () => {
+    expect(buildMarkdownReport(RESULT, "", [{ q: "Asal kolom total?", a: "Dari sp_sum." }])).toMatch(/# Tanya Jawab Spesifik[\s\S]*## Q1: Asal kolom total\?[\s\S]*Dari sp_sum\./);
+  });
+
+  it("alur tanya: validasi kosong, kirim pertanyaan + konteks, riwayat tampil, pertanyaan lanjutan membawa riwayat", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonRes(RESULT))
+      .mockResolvedValueOnce(jsonRes({ content: [{ text: "Jawaban pertama" }] }))
+      .mockResolvedValueOnce(jsonRes({ content: [{ text: "Jawaban kedua" }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DbAnalyst />);
+    type(screen.getByPlaceholderText(/Contoh: 10.132/), "h");
+    type(screen.getByPlaceholderText("Username"), "u");
+    type(screen.getByPlaceholderText("Nama database"), "d");
+    fireEvent.click(screen.getByText(/Analisa Database/));
+    fireEvent.click(await screen.findByText(/Tanya Spesifik/));
+
+    fireEvent.click(screen.getByText(/Tanya AI/));
+    expect(await screen.findByText(/Tulis pertanyaan terlebih dahulu/)).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByText(/Dari mana nilai kolom <TABEL>/)); // contoh pertanyaan mengisi field
+    const box = screen.getByPlaceholderText(/Kolom CLAIM.latest_status_id/);
+    expect(box.value).toMatch(/Dari mana nilai kolom/);
+    type(box, "Kolom trx_sum.total dari mana?");
+    fireEvent.click(screen.getByText(/Tanya AI/));
+    expect(await screen.findByText("Jawaban pertama")).toBeTruthy();
+    const first = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(first.messages).toHaveLength(1);
+    expect(first.messages[0].content).toMatch(/Engine: mysql[\s\S]*Pertanyaan: Kolom trx_sum\.total dari mana\?/);
+    expect(box.value).toBe("");
+
+    type(box, "Lalu tabel mana yang terdampak?");
+    fireEvent.click(screen.getByText(/Tanya AI/));
+    expect(await screen.findByText("Jawaban kedua")).toBeTruthy();
+    const second = JSON.parse(fetchMock.mock.calls[2][1].body);
+    expect(second.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(second.messages[1].content).toBe("Jawaban pertama");
+    expect(second.messages[2].content).toBe("Pertanyaan: Lalu tabel mana yang terdampak?");
+
+    fireEvent.click(screen.getByText("Hapus Riwayat"));
+    expect(screen.queryByText("Jawaban pertama")).toBeNull();
   });
 });
 
